@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Is This a Scam?</title>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<style>
+
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1619);--ink:light-dark(#14191c,#e7eef1);--mute:light-dark(#55636b,#9fb1b9);
+ --panel:light-dark(#f3f7f8,#162126);--line:light-dark(#d7e2e6,#25353c);--brand:light-dark(#0e4a5c,#0b3542);--brand2:light-dark(#0e6178,#58b9d4);
+ --high:light-dark(#b8102b,#ff6577);--highbg:light-dark(#fde8eb,#3a1218);--medium:light-dark(#b45309,#ffa557);--mediumbg:light-dark(#fff0e0,#3a2410);
+ --low:light-dark(#7a6200,#f2d14a);--lowbg:light-dark(#fff8d6,#332b0a);--none:light-dark(#1b7046,#5fd39a);--nonebg:light-dark(#e5f5ec,#10301f);
+ --mark:light-dark(#ffe08a,#6b5410)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif}
+code{font-family:"JetBrains Mono",monospace;font-size:13px;color:var(--mute);overflow-wrap:anywhere}
+header{background:var(--brand);color:#f2fafc;padding:clamp(24px,4vw,48px) max(5vw,16px)}
+header h1{margin:0;font-size:clamp(32px,5vw,48px);line-height:1.08}
+header p{max-width:64ch;margin:10px 0 0;color:#cfe7ee}
+header a{color:#fff;font-weight:700}
+main{max-width:1240px;margin:0 auto;padding:32px max(5vw,16px);display:grid;grid-template-columns:1fr 1.05fr;grid-template-areas:'inp out' 'signs out';gap:0 32px;align-items:start}
+@media(max-width:940px){main{grid-template-columns:1fr;grid-template-areas:'inp' 'out' 'signs';gap:24px}}
+#inp{grid-area:inp}#signs{grid-area:signs}#out{grid-area:out}
+.label{display:block;font-weight:700;font-size:15px;color:var(--mute);margin:0 0 8px}
+textarea{width:100%;min-height:140px;border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);font:inherit;font-size:18px;padding:14px}
+#preview{margin-top:10px;background:var(--panel);border-radius:14px;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+mark{background:var(--mark);color:inherit;border-radius:3px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+button{font:inherit;cursor:pointer;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:40px;padding:0 14px}
+button.main{background:var(--brand);color:#fff;border:0;border-radius:12px;min-height:48px;font-weight:700}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--brand2);outline-offset:2px}
+h3{font-size:15px;color:var(--mute);margin:16px 0 4px}
+label.sign{display:flex;gap:10px;padding:7px 8px;border-radius:10px;min-height:44px;cursor:pointer;line-height:1.35}
+label.sign:hover{background:var(--panel)}
+label.sign input{width:20px;height:20px;flex:none;accent-color:var(--brand2)}
+.tag{font-size:12px;font-weight:700;margin-left:6px;color:var(--brand2)}.tag.crit{color:var(--high)}
+.verdict{border:2px solid var(--c);color:var(--c);background:var(--b);border-radius:18px;padding:20px 22px}
+.verdict h2{margin:4px 0 6px;font-size:clamp(26px,3.4vw,38px);line-height:1.1}
+.verdict p{margin:0;color:var(--ink)}
+.card{border:1px solid var(--line);border-radius:16px;padding:16px 20px;margin-top:14px}
+.card h2{font-size:22px;margin:0 0 6px}
+.card p{margin:4px 0}
+.pattern{border-left:4px solid var(--high);padding-left:14px;margin:12px 0}
+.do{font-weight:700}
+ul.tree,ul.tree ul{list-style:none;margin:0;padding:0}
+ul.tree ul{padding-left:18px;border-left:2px solid var(--line);margin-left:9px}
+ul.tree li{margin:7px 0}
+.meta{color:var(--mute);font-size:15px}
+.ok{color:var(--none);font-weight:700}.no{color:var(--high);font-weight:700}.rl{color:var(--brand2);font-weight:700}
+</style>
+</head>
+<body>
+<header>
+ <h1>Is this message a scam?</h1>
+ <p>Paste an SMS, e-mail or ad. A first-order logic knowledge base checks it against 9 known scam patterns, tells you what to do and shows why. </p>
+</header>
+<main>
+ <section id="inp">
+  <label class="label" for="msg">The message you received</label>
+  <textarea id="msg" placeholder="Paste the message here…"></textarea>
+  <div id="preview" hidden></div>
+  <div class="row" id="examples"></div>
+  <div class="row"><button class="main" id="check">Check message</button></div>
+ </section>
+ <section id="signs"><span class="label">Warning signs (found in the text are ticked; tick anything else you know)</span><div id="list"></div></section>
+ <section id="out" aria-live="polite">Loading the logic engine…</section>
+</main>
+
+<script type="text/plain" id="kb">
+
+%  SCAM DETECTOR - KNOWLEDGE BASE (First-Order Logic in Prolog)
+%
+%  A message is described by the warning signs it contains:
+%      has(Message, Sign).
+%  From these facts the rules deduce:
+%      scam(M, Type)     which scam pattern the message matches
+%      verdict(M, Level) the risk level: high / medium / low / none
+%      why(M, Type, P)   the proof tree that explains the conclusion
+
+
+% clause/2 (used by the explanation part) can only read dynamic predicates.
+:- dynamic([has/2, critical/1, impersonates_institution/1, credential_request/1,
+            money_request/1, scam/2, high_risk/1, warning_count/2, risk/2]).
+
+
+% FACTS: the warning signs   sign(Id, Group, Description)
+
+sign(claims_courier,        claim,    'Claims to be a courier or the post office').
+sign(claims_bank,           claim,    'Claims to be your bank').
+sign(claims_authority,      claim,    'Claims to be the police or another authority').
+sign(claims_family,         claim,    'Claims to be a family member').
+sign(claims_marketplace,    claim,    'About an item on a selling site (OLX, Vinted)').
+sign(asks_payment_via_link, request,  'Asks you to pay through a link').
+sign(asks_card_details,     request,  'Asks for card number, expiry date or CVV').
+sign(asks_otp_code,         request,  'Asks for a code received by SMS').
+sign(asks_login,            request,  'Asks you to log in or reactivate an account').
+sign(asks_remote_access,    request,  'Asks you to install AnyDesk / TeamViewer').
+sign(asks_money_transfer,   request,  'Asks you to send money').
+sign(asks_safe_account,     request,  'Asks you to move money to a "safe account"').
+sign(offers_money_via_link, request,  'Says you will RECEIVE money through a link').
+sign(urgency,               pressure, 'Creates urgency (24h, immediately)').
+sign(threat,                pressure, 'Threatens you (blocked account, fine, criminal case)').
+sign(secrecy,               pressure, 'Asks you to keep it secret').
+sign(small_fee,             bait,     'Asks for a small fee').
+sign(prize_or_gift,         bait,     'Says you won a prize').
+sign(guaranteed_returns,    bait,     'Promises guaranteed profits').
+sign(famous_endorsement,    bait,     'Says a famous person recommends it').
+sign(suspicious_link,       technical,'Link that is not the official website').
+sign(new_number,            technical,'Comes from a new or unknown number').
+
+% Critical signs: no real bank, courier or authority ever asks for these.
+critical(asks_otp_code).
+critical(asks_card_details).
+critical(asks_remote_access).
+critical(asks_safe_account).
+
+
+%  GENERAL RULES
+
+% R1. Every sign except a plain claim is a warning.
+%     FOL: forall s (exists g,d Sign(s,g,d) and g != claim) -> Warning(s)
+warning(S) :- sign(S, G, _), G \= claim.
+
+% R2. Pretends to be an institution.   (an OR becomes several clauses)
+%     FOL: forall m Has(m,claims_bank) or Has(m,claims_courier) or Has(m,claims_authority)
+%                   -> ImpersonatesInstitution(m)
+impersonates_institution(M) :- has(M, claims_bank).
+impersonates_institution(M) :- has(M, claims_courier).
+impersonates_institution(M) :- has(M, claims_authority).
+
+% R3. Asks for credentials.
+%     FOL: forall m Has(m,asks_login) or Has(m,asks_card_details) or Has(m,asks_otp_code)
+%                   -> CredentialRequest(m)
+credential_request(M) :- has(M, asks_login).
+credential_request(M) :- has(M, asks_card_details).
+credential_request(M) :- has(M, asks_otp_code).
+
+% R4. Asks for money.
+%     FOL: forall m Has(m,asks_payment_via_link) or Has(m,asks_money_transfer) -> MoneyRequest(m)
+money_request(M) :- has(M, asks_payment_via_link).
+money_request(M) :- has(M, asks_money_transfer).
+
+
+% SCAM PATTERNS   scam(Message, Type)
+
+% S1. FOL: forall m Has(m,claims_courier) and Has(m,asks_payment_via_link) -> Scam(m,fake_courier_fee)
+scam(M, fake_courier_fee)    :- has(M, claims_courier), has(M, asks_payment_via_link).
+% S2. FOL: forall m Has(m,claims_bank) and CredentialRequest(m) -> Scam(m,bank_phishing)
+scam(M, bank_phishing)       :- has(M, claims_bank), credential_request(M).
+% S3. FOL: forall m ImpersonatesInstitution(m) and Has(m,asks_safe_account) -> Scam(m,safe_account)
+scam(M, safe_account)        :- impersonates_institution(M), has(M, asks_safe_account).
+% S4. FOL: forall m ImpersonatesInstitution(m) and Has(m,asks_remote_access) -> Scam(m,fake_support)
+scam(M, fake_support)        :- impersonates_institution(M), has(M, asks_remote_access).
+% S5. FOL: forall m Has(m,claims_family) and Has(m,new_number) and MoneyRequest(m) -> Scam(m,hi_mum)
+scam(M, hi_mum)              :- has(M, claims_family), has(M, new_number), money_request(M).
+% S6. FOL: forall m Has(m,claims_marketplace) and Has(m,offers_money_via_link) -> Scam(m,fake_buyer)
+scam(M, fake_buyer)          :- has(M, claims_marketplace), has(M, offers_money_via_link).
+% S7. FOL: forall m Has(m,claims_authority) and Has(m,threat) and MoneyRequest(m) -> Scam(m,fake_fine)
+scam(M, fake_fine)           :- has(M, claims_authority), has(M, threat), money_request(M).
+% S8. FOL: forall m Has(m,prize_or_gift) and Has(m,small_fee) -> Scam(m,fake_prize)
+scam(M, fake_prize)          :- has(M, prize_or_gift), has(M, small_fee).
+% S9. FOL: forall m Has(m,guaranteed_returns) and Has(m,famous_endorsement) -> Scam(m,investment)
+scam(M, investment)          :- has(M, guaranteed_returns), has(M, famous_endorsement).
+
+
+% RISK LEVEL   (\+ = negation as failure: "cannot be proved")
+
+% R5. FOL: forall m (exists t Scam(m,t)) or (exists s Has(m,s) and Critical(s)) -> HighRisk(m)
+high_risk(M) :- scam(M, _).
+high_risk(M) :- has(M, S), critical(S).
+
+% R6. Count the warning signs of a message.
+warning_count(M, N) :- findall(S, (has(M, S), warning(S)), L), length(L, N).
+
+% R7. FOL: HighRisk(m) -> Risk(m,high)
+%          not HighRisk(m) and Count(m) >= 2 -> Risk(m,medium)
+%          not HighRisk(m) and Count(m) = 1  -> Risk(m,low)
+%          not HighRisk(m) and Count(m) = 0  -> Risk(m,none)
+risk(M, high)   :- high_risk(M).
+risk(M, medium) :- \+ high_risk(M), warning_count(M, N), N >= 2.
+risk(M, low)    :- \+ high_risk(M), warning_count(M, 1).
+risk(M, none)   :- \+ high_risk(M), warning_count(M, 0).
+
+verdict(M, Level) :- once(risk(M, Level)).
+
+
+% EXPLANATION: the meta-interpreter prove(Goal, ProofTree)
+
+% Prolog running Prolog: it proves a goal the same way the engine does,
+% but also returns the proof tree (which rules and facts were used).
+prove(true, true) :- !.
+prove((A, B), and(PA, PB)) :- !, prove(A, PA), prove(B, PB).
+prove(\+ G, not(G)) :- !, \+ G.
+prove(G, fact(G)) :- clause(G, true).
+prove(G, rule(G, P)) :- clause(G, Body), Body \== true, prove(Body, P).
+
+why(M, Type, Proof) :- prove(scam(M, Type), Proof).
+
+
+% ADVICE   info(Type, Name, HowItWorks, WhatToDo)
+
+info(fake_courier_fee, 'Fake courier fee',
+     'A "held" parcel needs a tiny fee; the payment page steals your card.',
+     'Do not open the link. Track the parcel only in the courier''s official app.').
+info(bank_phishing, 'Bank phishing',
+     'A fake bank page collects your login or card details.',
+     'Open your bank app yourself or call the number on the back of your card.').
+info(safe_account, '"Safe account" scam',
+     'A fake bank or police officer asks you to move your money; the account is theirs.',
+     'Hang up. No bank or police officer ever asks you to move money.').
+info(fake_support, 'Fake technical support',
+     'A fake technician takes control of your phone or PC through a remote-access app.',
+     'Do not install anything. If you did, uninstall it and call your bank.').
+info(hi_mum, '"Hi Mum, this is my new number"',
+     'Someone pretends to be your child on a new number and asks for money.',
+     'Call your relative on the old number you know.').
+info(fake_buyer, 'Fake buyer on a selling site',
+     'A "buyer" sends a link to "receive the money"; the page takes money instead.',
+     'To receive money you never enter card details. Stay on the platform.').
+info(fake_fine, 'Fake fine',
+     'A fake police or tax message threatens you unless you pay a fine through a link.',
+     'Authorities do not collect fines through SMS links.').
+info(fake_prize, 'Fake prize',
+     'You "won" something you never entered for, but must pay a small fee.',
+     'You cannot win a contest you never entered. Do not pay.').
+info(investment, 'Investment scam',
+     'Guaranteed profits, often with a famous face; the money cannot be withdrawn.',
+     'Guaranteed profits do not exist. Do not send money.').
+
+already_acted('Call your bank and block your card (number on the back of the card).').
+already_acted('Change the passwords you typed in, starting with e-mail and banking.').
+already_acted('Report it to DNSC: phone 1911 or pnrisc.dnsc.ro.').
+already_acted('If you lost money, file a complaint with the Police.').
+
+
+%  EXAMPLE MESSAGES   example(Id, Text)  +  their signs
+
+example(courier, 'Courier: Your parcel is being held at our depot. Pay the 2.99 EUR fee within 24h: parcel-delivery-ro.info/track').
+example(bank, 'Bank: Your account has been temporarily blocked. Reactivate it by entering your card details: secure-bank-verify.com').
+example(safe_call, 'Hello, I am calling from your bank''s fraud department. Someone is trying to empty your account. You must urgently move your money to a safe account.').
+example(mum, 'Hi Mum, my phone broke, this is my new number. I urgently need 300 EUR, I will pay you back tomorrow. Don''t tell Dad.').
+example(olx_buyer, 'Hi, I want to buy your item on OLX. I have already paid, open this link to receive the money: olx-payment-delivery.com').
+example(police, 'Police: You have an unpaid fine of 50 EUR. Pay within 48h to avoid a criminal case: police-fines-online.net').
+example(invest, 'Invest 250 EUR and earn 1000 EUR a day! Recommended by a famous billionaire. Guaranteed profit.').
+example(contest, 'Congratulations! You have been selected for a special reward. Reply within 24h.').
+example(real_bank, 'Bank: A 120.50 EUR transaction was made with your card ****1234. If you do not recognise it, call the number on the back of your card.').
+
+has(courier, claims_courier).   has(courier, asks_payment_via_link).
+has(courier, small_fee).        has(courier, urgency).        has(courier, suspicious_link).
+has(bank, claims_bank).         has(bank, threat).            has(bank, asks_login).
+has(bank, asks_card_details).   has(bank, suspicious_link).
+has(safe_call, claims_bank).    has(safe_call, threat).       has(safe_call, urgency).
+has(safe_call, asks_money_transfer).                          has(safe_call, asks_safe_account).
+has(mum, claims_family).        has(mum, new_number).         has(mum, asks_money_transfer).
+has(mum, urgency).              has(mum, secrecy).
+has(olx_buyer, claims_marketplace).  has(olx_buyer, offers_money_via_link).  has(olx_buyer, suspicious_link).
+has(police, claims_authority).  has(police, threat).          has(police, urgency).
+has(police, asks_payment_via_link).                           has(police, suspicious_link).
+has(invest, guaranteed_returns). has(invest, famous_endorsement). has(invest, asks_money_transfer).
+has(contest, prize_or_gift).    has(contest, urgency).
+has(real_bank, claims_bank).
+</script>
+<script src="https://cdn.jsdelivr.net/npm/tau-prolog@0.3.4/modules/core.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tau-prolog@0.3.4/modules/lists.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/*PROLOG: load the knowledge base and run queries  */
+const session = pl.create(1000000);
+// ask(goal) -> list of answers; each answer maps variable names to values
+function ask(goal) {
+  return new Promise(done => {
+    const answers = [];
+    session.query(goal, { success() {
+      const next = () => session.answer({
+        success(a) { answers.push(a.links); next(); },
+        fail() { done(answers); }, error() { done(answers); }, limit() { done(answers); }
+      });
+      next();
+    }, error() { done(answers); } });
+  });
+}
+const text = term => term.toString({ quoted: false });   // Prolog term -> plain text
+
+/*  DETECTION: find signs in the text (simple keyword patterns)*/
+const PATTERNS = {
+  claims_courier: /\b(courier|parcel|package|depot|post office)\b/gi,
+  claims_bank: /\bbank\b/gi,
+  claims_authority: /\b(police|tax office|ministry|court)\b/gi,
+  claims_family: /\b(mum|mom|dad|mother|father|son|daughter|grandma)\b/gi,
+  claims_marketplace: /\b(olx|vinted|marketplace|your item|your ad)\b/gi,
+  asks_payment_via_link: /\b(pay|payment)\b(?=.*\.(com|net|info|xyz|ro)\b)/gi,   // "pay" + a link later on
+  asks_card_details: /\b(card details|card number|cvv|expiry date)\b/gi,
+  asks_otp_code: /\b(sms code|verification code|the code you received|otp)\b/gi,
+  asks_login: /\b(log ?in|reactivate|verify your account|password)\b/gi,
+  asks_remote_access: /\b(anydesk|teamviewer|remote access)\b/gi,
+  asks_money_transfer: /\b(send (me )?money|need \d+|move your money|invest \d+|transfer)\b/gi,
+  asks_safe_account: /\bsafe account\b/gi,
+  offers_money_via_link: /\breceive (the )?money\b/gi,
+  urgency: /\b(urgent\w*|immediately|within \d+ ?h|today|now)\b/gi,
+  threat: /\b(blocked|suspended|criminal case|arrest\w*|empty your account|unpaid fine)\b/gi,
+  secrecy: /\b(don'?t tell|keep (it|this) secret)\b/gi,
+  small_fee: /\b([1-9]|1\d|20)([.,]\d\d)? ?(eur|euro|lei|ron|€)/gi,
+  prize_or_gift: /\b(congratulations|you (have )?won|selected|reward|prize)\b/gi,
+  guaranteed_returns: /\b(guaranteed|\d+ \w+ a day)\b/gi,
+  famous_endorsement: /\b(famous|celebrity|billionaire)\b/gi,
+  suspicious_link: /\b[\w]+-[\w-]+\.(com|net|info|xyz|ro)\b/gi,
+  new_number: /\b(new number|my phone broke)\b/gi
+};
+// Returns the set of signs found and the [start, end] positions to highlight.
+function detect(msg) {
+  const found = new Set(), spans = [];
+  for (const [sign, re] of Object.entries(PATTERNS))
+    for (const m of msg.matchAll(re)) { found.add(sign); spans.push([m.index, m.index + m[0].length]); }
+  if (found.has('offers_money_via_link')) found.delete('asks_payment_via_link');
+  return { found, spans };
+}
+function highlight(msg, spans) {
+  spans.sort((a, b) => a[0] - b[0]);
+  let html = '', pos = 0;
+  for (const [s, e] of spans) { if (s < pos) continue; html += esc(msg.slice(pos, s)) + '<mark>' + esc(msg.slice(s, e)) + '</mark>'; pos = e; }
+  return html + esc(msg.slice(pos));
+}
+
+/* EXPLANATION: turn the proof tree from prove/2 into a nested list */
+let SIGNS = {}, INFO = {};
+function proofHtml(p) {
+  const [a, b] = p.args || [];
+  if (p.id === 'and') return proofHtml(a) + proofHtml(b);
+  if (p.id === 'fact' && a.id === 'has') return `<li><span class="ok">✓</span> Sign in the message: <b>${esc(SIGNS[text(a.args[1])].d)}</b> <code>${esc(text(a))}</code></li>`;
+  if (p.id === 'fact') return `<li><span class="ok">✓</span> Fact <code>${esc(text(a))}</code></li>`;
+  if (p.id === 'not') return `<li><span class="no">✗</span> Cannot prove <code>${esc(text(a))}</code> (negation as failure)</li>`;
+  if (p.id === 'rule') return `<li><span class="rl">⇐</span> Rule proves <code>${esc(text(a))}</code><ul>${proofHtml(b)}</ul></li>`;
+  return '';
+}
+
+/*  CHECK: send the ticked signs to Prolog and show the answer */
+const LEVELS = {
+  high:   ['High risk', 'This is very likely a scam', 'Do not click, pay, reply or share any code.'],
+  medium: ['Suspicious', 'Several warning signs', 'No known pattern matches fully. Verify through an official channel first.'],
+  low:    ['One warning sign', 'Probably fine, but check', 'If something feels off, call the sender on a number you look up yourself.'],
+  none:   ['No warning signs', 'No warning signs found', 'Not a guarantee: if in doubt, contact the company on a number you already know.']
+};
+async function evaluate() {
+  const ticked = [...document.querySelectorAll('#list input:checked')].map(i => i.value);
+  await ask('retractall(has(msg, _)).');
+  for (const s of ticked) await ask(`assertz(has(msg, ${s})).`);
+
+  const level = text((await ask('verdict(msg, L).'))[0].L);
+  const seen = new Set();               // keep one proof per scam type
+  const proofs = (await ask('why(msg, T, P).')).filter(r => !seen.has(text(r.T)) && seen.add(text(r.T)));
+  const acted = (await ask('already_acted(X).')).map(r => text(r.X));
+
+  const [tag, title, note] = LEVELS[level];
+  let html = `<div class="verdict" style="--c:var(--${level});--b:var(--${level}bg)"><b>${tag.toUpperCase()}</b><h2>${title}</h2><p>${note}</p></div>`;
+  if (proofs.length) html += '<div class="card"><h2>Scam pattern found</h2>' + proofs.map(r => {
+    const i = INFO[text(r.T)];
+    return `<div class="pattern"><b>${esc(i.name)}</b><p>${esc(i.how)}</p><p class="do">What to do: ${esc(i.todo)}</p></div>`;
+  }).join('') + '</div>';
+  if (level !== 'none') html += `<div class="card"><h2>Already clicked or paid?</h2><ul>${acted.map(a => `<li>${esc(a)}</li>`).join('')}</ul></div>`;
+  if (proofs.length) html += `<div class="card"><h2>Why? The proof</h2><p class="meta">Built by the meta-interpreter <code>prove/2</code>: ⇐ rule applied, ✓ fact found.</p>${proofs.map(r => `<ul class="tree">${proofHtml(r.P)}</ul>`).join('')}</div>`;
+  $('out').innerHTML = html;
+}
+
+function analyze() {
+  const msg = $('msg').value, { found, spans } = detect(msg);
+  $('preview').hidden = !msg.trim();
+  $('preview').innerHTML = highlight(msg, spans);
+  for (const box of document.querySelectorAll('#list input')) box.checked = found.has(box.value);
+  evaluate();
+}
+
+/* START: load the KB, read signs, patterns and examples from it */
+session.consult(':- use_module(library(lists)).\n' + $('kb').textContent, { async success() {
+  const GROUPS = { claim: 'Who they claim to be', request: 'What they ask', pressure: 'Pressure', bait: 'Bait', technical: 'Technical' };
+  for (const r of await ask('sign(S, G, D).')) SIGNS[text(r.S)] = { g: text(r.G), d: text(r.D) };
+  for (const r of await ask('info(T, N, H, D).')) INFO[text(r.T)] = { name: text(r.N), how: text(r.H), todo: text(r.D) };
+  const critical = new Set((await ask('critical(S).')).map(r => text(r.S)));
+  const examples = await ask('example(Id, Text).');
+
+  $('list').innerHTML = Object.entries(GROUPS).map(([g, title]) => `<h3>${title}</h3>` +
+    Object.entries(SIGNS).filter(([, s]) => s.g === g).map(([id, s]) =>
+      `<label class="sign"><input type="checkbox" value="${id}"> ${esc(s.d)}${critical.has(id) ? '<span class="tag crit">critical</span>' : ''}</label>`).join('')).join('');
+  $('examples').innerHTML = examples.map((r, i) => `<button data-i="${i}">${esc(text(r.Id).replace('_', ' '))}</button>`).join('');
+
+  $('examples').onclick = e => { const b = e.target.closest('button'); if (b) { $('msg').value = text(examples[b.dataset.i].Text); analyze(); } };
+  $('check').onclick = analyze;
+  let busy = Promise.resolve();          // run one check at a time
+  $('list').onchange = () => busy = busy.then(evaluate);
+  $('msg').value = text(examples[0].Text);
+  analyze();
+} });
+}
+</script>
+</body>
+</html>

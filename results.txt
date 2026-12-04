@@ -1,0 +1,42 @@
+
+Q1. Risk level of every example
+   bank-high
+   contest-medium
+   courier-high
+   invest-high
+   mum-high
+   olx_buyer-high
+   police-high
+   real_bank-none
+   safe_call-high
+
+Q2. Which scam pattern each matches
+   bank-bank_phishing
+   courier-fake_courier_fee
+   invest-investment
+   mum-hi_mum
+   olx_buyer-fake_buyer
+   police-fake_fine
+   safe_call-safe_account
+
+Q3. Why is the courier SMS a scam?
+   rule(scam(courier,fake_courier_fee),and(fact(has(courier,claims_courier)),fact(has(courier,asks_payment_via_link))))
+
+Q4. Messages with a critical sign
+   bank-asks_card_details
+   safe_call-asks_safe_account
+
+Q5. Is the real bank SMS a scam?
+   false
+
+Q6. Risk of the real bank SMS
+   none
+
+Q7. Contest message (no pattern)
+   medium-2
+
+Q8. What to do about "Hi Mum"
+   'Call your relative on the old number you know.'
+
+Q9. What-if: courier SMS without the payment link
+   medium
